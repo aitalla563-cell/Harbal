@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>هربل المحيط – هربل طبيعي بمكونات طبيعية</title>
+<meta name="description" content="هربل طبيعي بالشوفان والفواكه والشوكولاتة. التوصيل متوفر في برشيد.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--choc:#2b140c;--choc2:#4a2416;--honey:#f5b021;--milk:#fffaf0;--ink:#2b140c;--red:#d62d20}
+*{box-sizing:border-box;margin:0}
+body{font-family:Tajawal,sans-serif;background:var(--milk);color:var(--ink);line-height:1.8;font-size:17px}
+h1,h2{font-family:Lalezar,Tajawal,sans-serif;font-weight:400;line-height:1.25}
+.hero{position:relative;min-height:92vh;display:flex;align-items:flex-end;color:#fff;background:linear-gradient(180deg,rgba(43,20,12,.25),rgba(43,20,12,.92)),url(img/cups.jpg) center/cover}
+.hero div{padding:32px 22px 44px;max-width:640px}
+.hero h1{font-size:clamp(52px,14vw,104px);color:var(--honey)}
+.hero p{font-size:20px;margin:6px 0 22px}
+.btn{display:inline-block;background:var(--honey);color:var(--choc);font-weight:700;padding:13px 28px;border-radius:999px;text-decoration:none;font-size:18px}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+section{padding:52px 22px;max-width:960px;margin:auto}
+h2{font-size:38px;margin-bottom:14px}
+.feat{list-style:none;padding:0;display:grid;gap:10px;max-width:420px}
+.feat li:before{content:"✓";background:var(--choc);color:var(--honey);border-radius:50%;width:28px;height:28px;display:inline-grid;place-items:center;margin-inline-end:12px;font-size:15px}
+.menu{display:grid;gap:26px;align-items:center}
+@media(min-width:760px){.menu{grid-template-columns:1fr 1fr}}
+.menu img{width:100%;border-radius:18px;display:block}
+.order{background:var(--choc);color:#fff;max-width:none;text-align:center}
+.order h2{color:var(--honey)}
+.order p{max-width:520px;margin:0 auto 20px}
+footer{background:#1d0d07;color:#c9b8a8;text-align:center;padding:18px;font-size:14px}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div>
+    <h1>هربل المحيط</h1>
+    <p>شوفان، فواكه، مكسرات وشوكولاتة فوق قوام كريمي. مذاق لا يقاوم.</p>
+    <a class="btn" id="wa1" href="#">اطلب الآن</a>
+  </div>
+</header>
+
+<section>
+  <h2>هربل طبيعي بمكونات طبيعية</h2>
+  <ul class="feat">
+    <li>مذاق رائع</li>
+    <li>مكونات طبيعية</li>
+    <li>قوام كريمي</li>
+  </ul>
+</section>
+
+<section class="menu">
+  <img src="img/flyer.png" alt="إعلان هربل المحيط" loading="lazy">
+  <div>
+    <h2>في كل كوب</h2>
+    <p>ريب كريمي، شوفان، زريعة الكتان وعباد الشمس، تمر وفواكه طازجة، رقائق شوكولاتة وبسكويت. نحضّره طازجًا كل يوم.</p>
+  </div>
+</section>
+
+<section class="order">
+  <h2>التوصيل متوفر في برشيد</h2>
+  <p>أرسل طلبك عبر واتساب وسنوصله إليك، أو زرنا في موقعنا على الإنترنت.</p>
+  <a class="btn" id="wa2" href="#">اطلب عبر واتساب</a>
+</section>
+
+<footer>© هربل المحيط – برشيد</footer>
+
+<script>
+// غيّر الرقم هنا (بدون + وبدون أصفار في البداية، مثال المغرب: 212612345678)
+const WHATSAPP = "212600000000";
+const msg = encodeURIComponent("السلام عليكم، أريد أن أطلب هربل المحيط");
+document.querySelectorAll("#wa1,#wa2").forEach(a => a.href = `https://wa.me/${WHATSAPP}?text=${msg}`);
+</script>
+</body>
+</html>

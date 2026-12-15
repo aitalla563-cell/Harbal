@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>إدارة هربل المحيط</title>
+<link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--choc:#2b140c;--honey:#f5b021;--bg:#f6efe4;--card:#fff;--line:#e4d6c3;--ok:#1d7a3e;--bad:#c4281c}
+*{box-sizing:border-box;margin:0}
+body{font-family:Tajawal,sans-serif;background:var(--bg);color:var(--choc);font-size:16px;padding-bottom:80px}
+header{background:var(--choc);color:var(--honey);padding:14px 16px;font-family:Lalezar,sans-serif;font-size:26px}
+nav{display:flex;position:sticky;top:0;background:var(--choc);z-index:5}
+nav button{flex:1;background:none;border:0;color:#d8c3ac;padding:12px 4px;font:700 15px Tajawal;border-bottom:3px solid transparent}
+nav button.on{color:var(--honey);border-color:var(--honey)}
+main{max-width:760px;margin:auto;padding:16px}
+.tab{display:none}.tab.on{display:block}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+h3{font-size:18px;margin-bottom:8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label{font-size:13px;color:#7a5f4d;display:block}
+input,select{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;font:16px Tajawal;background:#fff;color:var(--choc)}
+button.act{background:var(--choc);color:var(--honey);border:0;padding:11px 18px;border-radius:10px;font:700 16px Tajawal}
+button.ghost{background:none;border:1px solid var(--line);color:var(--bad);padding:6px 12px;border-radius:8px;font:14px Tajawal}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.kpi b{display:block;font-size:24px}.kpi span{font-size:13px;color:#7a5f4d}
+.pos{color:var(--ok)}.neg{color:var(--bad)}
+.row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.low{border-color:var(--bad);background:#fff3f1}
+ul.tips{padding-inline-start:20px;display:grid;gap:8px}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:7px;text-align:right;border-bottom:1px solid var(--line)}
+small{color:#7a5f4d}
+</style>
+</head>
+<body>
+<header>إدارة هربل المحيط</header>
+<nav id="nav">
+  <button data-t="sum" class="on">الملخص</button>
+  <button data-t="ing">المواد</button>
+  <button data-t="sales">المبيعات</button>
+  <button data-t="plan">الخطط</button>
+</nav>
+<main>
+  <section class="tab on" id="sum"></section>
+  <section class="tab" id="ing"></section>
+  <section class="tab" id="sales"></section>
+  <section class="tab" id="plan"></section>
+</main>
+
+<script>
+const KEY = "hm_data_v1", CUR = "درهم";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const num = v => parseFloat(v) || 0;
+const f = (n, d = 2) => (Math.round(n * 10 ** d) / 10 ** d).toLocaleString("en-US");
+const today = () => new Date().toISOString().slice(0, 10);
+
+// ---- البيانات: كل مادة = اسم، وحدة، سعر العبوة، كمية العبوة، المخزون، حد التنبيه، الاستهلاك لكل كوب
+const NAMES = [["ريب","لتر"],["شوفان","كغ"],["تمر","كغ"],["غرغاش","كغ"],["زريعة كتان","كغ"],["شوكلاته","كغ"],["بيمو","علبة"],["زريعة","كغ"],["غمح","كغ"],["شعير","كغ"],["ليموص فريز","كغ"],["ليموص شوكلات","كغ"],["تفاح","كغ"],["كاكي","كغ"],["موز","كغ"],["ميكة","حبة"],["بواط 8","حبة"],["بواط 10","حبة"],["بواط 15","حبة"],["معلقة","حبة"]];
+const seed = () => ({
+  price: 0, fixed: 0, days: 26,
+  ing: NAMES.map(([name, unit], i) => ({id: i + 1, name, unit, pack: 0, qty: 1, stock: 0, min: 0, use: 0})),
+  sales: []
+});
+let D;
+try { D = JSON.parse(localStorage.getItem(KEY)) || seed(); } catch { D = seed(); }
+const save = () => { localStorage.setItem(KEY, JSON.stringify(D)); render(); };
+
+// ---- الحسابات
+const unitCost = i => i.qty > 0 ? i.pack / i.qty : 0;
+const cupCost = () => D.ing.reduce((s, i) => s + i.use * unitCost(i), 0);
+function period(mode) {
+  const now = today(), m = now.slice(0, 7);
+  const rows = D.sales.filter(s => mode === "all" || s.d.slice(0, 7) === m);
+  const cups = rows.reduce((s, r) => s + r.c, 0);
+  const waste = rows.reduce((s, r) => s + r.w, 0);
+  const rev = rows.reduce((s, r) => s + r.c * r.p, 0);
+  const cogs = rows.reduce((s, r) => s + (r.c + r.w) * r.k, 0);
+  let months = 1;
+  if (mode === "all" && D.sales.length) {
+    const first = D.sales.map(s => s.d).sort()[0];
+    months = (+now.slice(0, 4) - +first.slice(0, 4)) * 12 + (+now.slice(5, 7) - +first.slice(5, 7)) + 1;
+  }
+  const fixed = D.fixed * months;
+  return {cups, waste, rev, cogs, gross: rev - cogs, fixed, net: rev - cogs - fixed};
+}
+const avgDaily = () => {
+  const since = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
+  const c = D.sales.filter(s => s.d >= since).reduce((a, s) => a + s.c + s.w, 0);
+  return c / 14;
+};
+
+// ---- العرض
+let mode = "month";
+function render() {
+  renderSum(); renderIng(); renderSales(); renderPlan();
+}
+function renderSum() {
+  const p = period(mode), cc = cupCost(), mg = D.price - cc;
+  const low = D.ing.filter(i => i.min > 0 && i.stock <= i.min);
+  $("sum").innerHTML = `
+  <div class="box"><label>الفترة</label>
+    <select id="mode"><option value="month" ${mode==="month"?"selected":""}>هذا الشهر</option><option value="all" ${mode==="all"?"selected":""}>كل المدة</option></select></div>
+  <div class="kpis">
+    <div class="kpi"><span>المبيعات</span><b>${f(p.rev)} ${CUR}</b></div>
+    <div class="kpi"><span>الكؤوس المباعة</span><b>${f(p.cups,0)}</b></div>
+    <div class="kpi"><span>تكلفة المواد</span><b>${f(p.cogs)} ${CUR}</b></div>
+    <div class="kpi"><span>المصاريف الثابتة</span><b>${f(p.fixed)} ${CUR}</b></div>
+    <div class="kpi"><span>الربح الإجمالي</span><b class="${p.gross>=0?"pos":"neg"}">${f(p.gross)} ${CUR}</b></div>
+    <div class="kpi"><span>${p.net>=0?"الربح الصافي":"الخسارة"}</span><b class="${p.net>=0?"pos":"neg"}">${f(p.net)} ${CUR}</b></div>
+  </div>
+  <div class="box"><h3>الكوب الواحد</h3>
+    <div class="row"><span>سعر البيع</span><b>${f(D.price)} ${CUR}</b></div>
+    <div class="row"><span>تكلفة المواد</span><b>${f(cc)} ${CUR}</b></div>
+    <div class="row"><span>الربح في الكوب</span><b class="${mg>=0?"pos":"neg"}">${f(mg)} ${CUR} (${D.price?f(mg/D.price*100,0):0}%)</b></div>
+    <div class="row"><span>كؤوس تالفة</span><b>${f(p.waste,0)}</b></div>
+  </div>
+  <div class="box"><h3>الإعدادات</h3><div class="grid">
+    <div><label>سعر بيع الكوب (${CUR})</label><input id="price" type="number" step="any" value="${D.price}"></div>
+    <div><label>مصاريف شهرية ثابتة (كراء، كهرباء، توصيل)</label><input id="fixed" type="number" step="any" value="${D.fixed}"></div>
+    <div><label>أيام العمل في الشهر</label><input id="days" type="number" value="${D.days}"></div>
+  </div></div>
+  ${low.length ? `<div class="box low"><h3>مواد على وشك النفاد</h3>${low.map(i=>`<div class="row"><span>${esc(i.name)}</span><b>${f(i.stock)} ${esc(i.unit)}</b></div>`).join("")}</div>` : ""}
+  <div class="box"><h3>نسخة احتياطية</h3><small>بياناتك محفوظة في هذا المتصفح فقط. صدّرها بانتظام.</small><br><br>
+    <button class="act" id="exp">تصدير</button>
+    <button class="act" id="impb">استيراد</button><input type="file" id="imp" accept=".json" hidden></div>`;
+  $("mode").onchange = e => { mode = e.target.value; renderSum(); };
+  $("price").onchange = e => { D.price = num(e.target.value); save(); };
+  $("fixed").onchange = e => { D.fixed = num(e.target.value); save(); };
+  $("days").onchange = e => { D.days = num(e.target.value) || 26; save(); };
+  $("exp").onclick = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(D)], {type: "application/json"}));
+    a.download = "hrbl-backup-" + today() + ".json"; a.click();
+  };
+  $("impb").onclick = () => $("imp").click();
+  $("imp").onchange = e => {
+    const r = new FileReader();
+    r.onload = () => { try { D = JSON.parse(r.result); save(); } catch { alert("الملف غير صالح"); } };
+    r.readAsText(e.target.files[0]);
+  };
+}
+function renderIng() {
+  $("ing").innerHTML = `<div class="box"><small>أدخل لكل مادة: سعر العبوة التي اشتريتها، وكميتها، وكم تستهلك منها في الكوب الواحد (بنفس الوحدة). مثال: ريب 5 لتر بـ 40 ${CUR}، والكوب يأخذ 0.15 لتر.</small></div>` +
+  D.ing.map(i => `<div class="box ${i.min>0&&i.stock<=i.min?"low":""}" data-id="${i.id}">
+    <div class="row" style="border:0"><b>${esc(i.name)}</b><span><small>${esc(i.unit)} · تكلفة الوحدة ${f(unitCost(i),3)}</small>
+    <button class="ghost" data-del="${i.id}">حذف</button></span></div>
+    <div class="grid">
+      <div><label>سعر العبوة</label><input type="number" step="any" data-k="pack" value="${i.pack}"></div>
+      <div><label>كمية العبوة (${esc(i.unit)})</label><input type="number" step="any" data-k="qty" value="${i.qty}"></div>
+      <div><label>المخزون الحالي</label><input type="number" step="any" data-k="stock" value="${i.stock}"></div>
+      <div><label>حد التنبيه</label><input type="number" step="any" data-k="min" value="${i.min}"></div>
+      <div><label>الاستهلاك في الكوب</label><input type="number" step="any" data-k="use" value="${i.use}"></div>
+      <div><label>تكلفتها في الكوب</label><div style="padding:9px"><b>${f(i.use*unitCost(i),3)}</b></div></div>
+    </div>
+    <button class="act" style="margin-top:8px" data-buy="${i.id}">+ شراء عبوة (يضيف للمخزون)</button>
+  </div>`).join("") +
+  `<div class="box"><h3>إضافة مادة</h3><div class="grid"><input id="nn" placeholder="الاسم"><input id="nu" placeholder="الوحدة (كغ، لتر، حبة)"></div><br><button class="act" id="add">إضافة</button></div>`;
+  document.querySelectorAll("#ing [data-k]").forEach(el => el.onchange = () => {
+    const i = D.ing.find(x => x.id == el.closest("[data-id]").dataset.id);
+    i[el.dataset.k] = num(el.value); save();
+  });
+  document.querySelectorAll("[data-buy]").forEach(b => b.onclick = () => {
+    const i = D.ing.find(x => x.id == b.dataset.buy); i.stock += i.qty; save();
+  });
+  document.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+    if (confirm("حذف هذه المادة؟")) { D.ing = D.ing.filter(x => x.id != b.dataset.del); save(); }
+  });
+  $("add").onclick = () => {
+    const n = $("nn").value.trim(); if (!n) return;
+    D.ing.push({id: Date.now(), name: n, unit: $("nu").value.trim() || "كغ", pack: 0, qty: 1, stock: 0, min: 0, use: 0}); save();
+  };
+}
+function renderSales() {
+  const list = [...D.sales].sort((a, b) => b.d.localeCompare(a.d) || b.id - a.id).slice(0, 40);
+  $("sales").innerHTML = `
+  <div class="box"><h3>تسجيل مبيعات</h3><div class="grid">
+    <div><label>التاريخ</label><input id="sd" type="date" value="${today()}"></div>
+    <div><label>عدد الكؤوس المباعة</label><input id="sc" type="number" inputmode="numeric"></div>
+    <div><label>سعر الكوب</label><input id="sp" type="number" step="any" value="${D.price}"></div>
+    <div><label>كؤوس تالفة (اختياري)</label><input id="sw" type="number" value="0"></div>
+  </div><br><button class="act" id="sadd">حفظ وخصم المواد من المخزون</button>
+  <br><small>الخصم يعتمد على الاستهلاك في الكوب المدخل في صفحة المواد.</small></div>
+  <div class="box"><h3>آخر العمليات</h3>${list.length ? list.map(s => `<div class="row"><span>${s.d} · ${s.c} كوب × ${f(s.p)}${s.w?` · تالف ${s.w}`:""}</span><span><b>${f(s.c*s.p)}</b> <button class="ghost" data-sd="${s.id}">حذف</button></span></div>`).join("") : "<small>لا توجد مبيعات بعد. سجّل أول يوم لتبدأ الحسابات.</small>"}</div>`;
+  $("sadd").onclick = () => {
+    const c = num($("sc").value), w = num($("sw").value);
+    if (c <= 0 && w <= 0) return alert("أدخل عدد الكؤوس");
+    D.sales.push({id: Date.now(), d: $("sd").value || today(), c, w, p: num($("sp").value), k: cupCost()});
+    D.ing.forEach(i => i.stock = Math.max(0, +(i.stock - (c + w) * i.use).toFixed(4)));
+    save();
+  };
+  document.querySelectorAll("[data-sd]").forEach(b => b.onclick = () => {
+    const s = D.sales.find(x => x.id == b.dataset.sd);
+    if (!confirm("حذف العملية وإرجاع المواد للمخزون؟")) return;
+    D.ing.forEach(i => i.stock = +(i.stock + (s.c + s.w) * i.use).toFixed(4));
+    D.sales = D.sales.filter(x => x !== s); save();
+  });
+}
+function renderPlan() {
+  const cc = cupCost(), mg = D.price - cc, tips = [];
+  if (!cc || !D.price) {
+    $("plan").innerHTML = `<div class="box"><h3>الخطط</h3><small>أدخل سعر البيع وأسعار المواد واستهلاك الكوب أولًا، وستظهر هنا التحليلات.</small></div>`;
+    return;
+  }
+  const pct = mg / D.price * 100, foodCost = cc / D.price * 100;
+  if (foodCost > 35) tips.push(`تكلفة المواد ${f(foodCost,0)}% من سعر البيع، والمعتاد في الأطعمة الجاهزة 30–35%. السعر المقترح: ${f(cc/0.35,1)} ${CUR}، أو قلّل الكميات الغالية.`);
+  else tips.push(`تكلفة المواد ${f(foodCost,0)}% من السعر، وهذا مستوى جيد.`);
+  const top = [...D.ing].map(i => ({n: i.name, v: i.use * unitCost(i)})).sort((a, b) => b.v - a.v).slice(0, 3).filter(x => x.v > 0);
+  if (top.length) tips.push(`أكبر ثلاث تكاليف في الكوب: ${top.map(t => `${t.n} (${f(t.v/cc*100,0)}%)`).join("، ")}. فاوض على أسعارها أو اشترِها بالجملة.`);
+  if (mg > 0) {
+    const be = Math.ceil(D.fixed / mg);
+    tips.push(`للتعادل تحتاج ${f(be,0)} كوبًا في الشهر، أي ${f(Math.ceil(be/D.days),0)} كوبًا في اليوم تقريبًا.`);
+  } else tips.push("أنت تخسر في كل كوب. ارفع السعر أو خفّض التكلفة قبل زيادة المبيعات.");
+  const ad = avgDaily();
+  tips.push(ad ? `متوسط مبيعاتك آخر 14 يومًا: ${f(ad,1)} كوب في اليوم.` : "سجّل مبيعاتك لتظهر توقعات المخزون.");
+  D.ing.filter(i => i.use > 0 && ad > 0).forEach(i => {
+    const days = i.stock / (ad * i.use);
+    if (days < 4) tips.push(`اشترِ ${i.name} قريبًا: يكفي ${f(days,1)} يوم فقط.`);
+  });
+  tips.push("سجّل التالف يوميًا. الريب والفواكه الطازجة تتلف بسرعة، فحضّر حسب المبيعات المتوقعة.");
+  tips.push("أضف حجمين (صغير وكبير) أو عرض 3 كؤوس بسعر أقل للكوب. هذا يرفع متوسط الطلب دون زيادة كبيرة في التكلفة.");
+  const sc = [10, 20, 30, 50].map(c => {
+    const prof = c * D.days * mg - D.fixed;
+    return `<tr><td>${c} كوب</td><td>${f(c*D.days*D.price,0)}</td><td class="${prof>=0?"pos":"neg"}">${f(prof,0)}</td></tr>`;
+  }).join("");
+  $("plan").innerHTML = `
+  <div class="box"><h3>تحليلات وخطط</h3><ul class="tips">${tips.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>
+  <div class="box"><h3>سيناريوهات شهرية</h3>
+    <table><tr><th>المبيعات/يوم</th><th>الإيراد</th><th>الربح الصافي</th></tr>${sc}</table>
+    <small>هامش الكوب ${f(pct,0)}% · ${D.days} يوم عمل · مصاريف ثابتة ${f(D.fixed,0)} ${CUR}</small></div>`;
+}
+
+$("nav").onclick = e => {
+  const t = e.target.dataset.t; if (!t) return;
+  document.querySelectorAll("nav button,.tab").forEach(x => x.classList.remove("on"));
+  e.target.classList.add("on"); $(t).classList.add("on"); scrollTo(0, 0);
+};
+render();
+</script>
+</body>
+</html>
